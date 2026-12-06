@@ -48,6 +48,9 @@
     "vitest": "^5.0.5"
   },
   "overrides": {
-    "minimatch": "11.0.1"
+    "minimatch": "11.0.10",
+    "engine.io-client": {
+      "ws": "8.23.1"
+    }
   }
 }
