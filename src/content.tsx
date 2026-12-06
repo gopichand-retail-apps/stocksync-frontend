@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { ContentContext } from './content-context';
 import type { ContentContextValue } from './content-context';
 import { contentModelSchema, type ContentModel } from './content-schema';
+import { bundledContentModel } from './content-bundled';
 import './content-model.css';
 
 type ContentProviderProps = { appId: string; modelUrl: string; children: ReactNode };
@@ -65,8 +66,26 @@ function acquireContentModel(modelUrl: string) {
   };
 }
 
+function parseContentModel(payload: unknown, appId: string): ContentModel {
+  const parsed = contentModelSchema.safeParse(payload);
+  if (!parsed.success || parsed.data.appId !== appId) throw new Error('CONTENT_MODEL_INVALID');
+  if (!parsed.data.messages['meta.title'] || !parsed.data.messages['meta.description']) {
+    throw new Error('CONTENT_MODEL_METADATA_MISSING');
+  }
+  return parsed.data;
+}
+
+function applyDocumentMetadata(contentModel: ContentModel) {
+  document.documentElement.lang = contentModel.locale;
+  document.title = contentModel.messages['meta.title'];
+  const description = document.querySelector<HTMLMetaElement>('meta[name="description"]');
+  if (description) description.content = contentModel.messages['meta.description'];
+}
+
 export function ContentProvider({ appId, modelUrl, children }: ContentProviderProps) {
   const [model, setModel] = useState<ContentModel | null>(null);
+  const [usingFallback, setUsingFallback] = useState(false);
+  const [retrying, setRetrying] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
 
   useEffect(() => {
@@ -74,24 +93,22 @@ export function ContentProvider({ appId, modelUrl, children }: ContentProviderPr
     let active = true;
 
     void request.promise
-      .then((payload) => {
-        const parsed = contentModelSchema.safeParse(payload);
-        if (!parsed.success || parsed.data.appId !== appId) throw new Error('CONTENT_MODEL_INVALID');
-        if (!parsed.data.messages['meta.title'] || !parsed.data.messages['meta.description']) {
-          throw new Error('CONTENT_MODEL_METADATA_MISSING');
-        }
-        return parsed.data;
-      })
+      .then((payload) => parseContentModel(payload, appId))
       .then((contentModel) => {
         if (!active) return;
-        document.documentElement.lang = contentModel.locale;
-        document.title = contentModel.messages['meta.title'];
-        const description = document.querySelector<HTMLMetaElement>('meta[name="description"]');
-        if (description) description.content = contentModel.messages['meta.description'];
+        applyDocumentMetadata(contentModel);
         setModel(contentModel);
       })
       .catch(() => {
-        if (active) setLoadFailed(true);
+        if (!active) return;
+        // The copy bundled at build time keeps the app usable; it is only valid for the app it was built for.
+        if (bundledContentModel.appId === appId) {
+          applyDocumentMetadata(bundledContentModel);
+          setModel(bundledContentModel);
+          setUsingFallback(true);
+        } else {
+          setLoadFailed(true);
+        }
       });
 
     return () => {
@@ -99,6 +116,23 @@ export function ContentProvider({ appId, modelUrl, children }: ContentProviderPr
       request.release();
     };
   }, [appId, modelUrl]);
+
+  const retry = () => {
+    setRetrying(true);
+    const request = acquireContentModel(modelUrl);
+    void request.promise
+      .then((payload) => parseContentModel(payload, appId))
+      .then((contentModel) => {
+        applyDocumentMetadata(contentModel);
+        setModel(contentModel);
+        setUsingFallback(false);
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        request.release();
+        setRetrying(false);
+      });
+  };
 
   if (!model) {
     return (
@@ -121,5 +155,17 @@ export function ContentProvider({ appId, modelUrl, children }: ContentProviderPr
     },
   };
 
-  return <ContentContext.Provider value={value}>{children}</ContentContext.Provider>;
+  return (
+    <ContentContext.Provider value={value}>
+      {usingFallback && (
+        <div className="content-fallback-banner" role="status">
+          <span>{model.messages['content.fallback.notice']}</span>
+          <button type="button" disabled={retrying} onClick={retry}>
+            {model.messages[retrying ? 'content.fallback.retrying' : 'content.fallback.retry']}
+          </button>
+        </div>
+      )}
+      {children}
+    </ContentContext.Provider>
+  );
 }

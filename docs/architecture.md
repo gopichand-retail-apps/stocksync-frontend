@@ -191,6 +191,14 @@ uses the version observed when entry began. A stale version response refreshes t
 catalog and requires a new physical count. Available stock controls the low-stock
 status, meter, and overview.
 
+### STK-R2 content-model fallback
+
+`ContentProvider` validates the fetched model with `contentModelSchema`. On any failure (HTTP error, bad JSON,
+network error, schema failure, wrong app id, missing metadata) it renders `bundledContentModel`, a
+schema-parsed import of `public/stocksync-model.json`, with a `role="status"` banner and a Retry button
+(`content.fallback.*` keys, required by the schema). Retry refetches with `no-store`, is disabled while in flight and
+keeps the banner if it fails again.
+
 ### STK-02 assigned locations and revoked access
 
 The backend scopes every stock read and write to the signed-in person's location grants. The client holds no

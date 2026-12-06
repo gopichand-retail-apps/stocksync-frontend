@@ -219,6 +219,9 @@
     "errors.AUTH_REQUIRED": "Sign in again to continue.",
     "errors.ROLE_NOT_ALLOWED": "The selected role cannot perform this action.",
     "errors.STOCK_INSUFFICIENT": "There is not enough available stock for this operation.",
+    "content.fallback.notice": "Showing the built-in text because the latest copy could not be loaded.",
+    "content.fallback.retry": "Retry",
+    "content.fallback.retrying": "Retrying…",
     "errors.SESSION_REVOKED": "Your access changed. Sign in again.",
     "errors.LOCATION_NOT_FOUND": "That location is not available to you."
   },

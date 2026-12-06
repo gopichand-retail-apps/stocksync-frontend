@@ -105,6 +105,13 @@ returns to **Sign in** and shows **Your access changed. Sign in again.** Two iso
 fresh backend database: `manager.north@stocksync.test` and `auditor.north@stocksync.test`, both granted
 only North. The messages come from the content model keys `errors.SESSION_REVOKED` and `errors.LOCATION_NOT_FOUND`.
 
+## If the content model cannot load
+
+UI copy comes from `public/stocksync-model.json`. If that request fails or the file is invalid, the app no longer
+shows an empty screen: it renders the copy compiled in at build time (`src/content-bundled.ts`) under a notice
+with a **Retry** button. Retry fetches a fresh copy with `cache: 'no-store'`, swaps it in and removes the notice;
+a second failure keeps the notice and the button. Only an app id with no bundled copy still shows the alert state.
+
 ## Checks
 
 ```sh
