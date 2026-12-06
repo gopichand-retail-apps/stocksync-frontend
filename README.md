@@ -95,6 +95,16 @@ Before editing an unconfirmed receipt, cancelling, signing out, or reloading, ch
 location's stock ledger. The open form holds the recovery key in memory. Adjustment,
 reservation creation, and transfer creation forms use the same retry lifecycle.
 
+## Assigned locations and revoked access
+
+The API shows each person only the locations they are granted. The workspace needs no location
+setting of its own: it renders what the API returns, and a location outside the grants answers
+**That location is not available to you.** If an administrator changes or revokes the account while a
+page is open, the next request answers `401 SESSION_REVOKED`. The app then drops its cached stock data,
+returns to **Sign in** and shows **Your access changed. Sign in again.** Two isolation accounts exist on a
+fresh backend database: `manager.north@stocksync.test` and `auditor.north@stocksync.test`, both granted
+only North. The messages come from the content model keys `errors.SESSION_REVOKED` and `errors.LOCATION_NOT_FOUND`.
+
 ## Checks
 
 ```sh

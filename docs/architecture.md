@@ -191,6 +191,14 @@ uses the version observed when entry began. A stale version response refreshes t
 catalog and requires a new physical count. Available stock controls the low-stock
 status, meter, and overview.
 
+### STK-02 assigned locations and revoked access
+
+The backend scopes every stock read and write to the signed-in person's location grants. The client holds no
+grant list and makes no scoping decision. `StockSyncApp` watches the query and mutation caches: an
+`ApiClientError` with code `SESSION_REVOKED` (401) removes every non-session query, sets the session to
+signed out and shows `errors.SESSION_REVOKED` on the sign-in screen until the next successful sign-in.
+`LOCATION_NOT_FOUND` (404) is shown through the generic `errors.<code>` lookup and does not end the session.
+
 ## 6. Domain, persistence, and data ownership
 
 The frontend consumes server-owned domain records; its model supplies presentation and synthetic display content. Local UI state cannot replace backend transaction or authorization decisions.
@@ -311,11 +319,12 @@ The two Git repositories remain separate. Each owns one maintained README and th
 
 ## 12. Requirements traceability
 
-| Capability                      | Acceptance                                                        | Owner/path                         | Current status                                                | Evidence                               | Risk                                                                                                                                                                                             |
-| ------------------------------- | ----------------------------------------------------------------- | ---------------------------------- | ------------------------------------------------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Repository-local architecture   | Guide available in this checkout and linked from README           | docs/architecture.md; README.md    | Documented and validated                                      | File, link, and diagram checks         | Keep documentation consistent with source changes                                                                                                                                                |
-| UI composition and API boundary | Preserve existing workflows and failure states                    | src/api/client.ts and source map   | Implemented; application verification limits are listed below | Current source and existing app design | The OpenAPI duplicate mapping is corrected. Archived npm start scripts still use Unix syntax. Production sessions, persistence, retry safety, and WebSocket hosting require separate validation. |
-| Public deployment               | Verified identity, data durability, recovery, and hosted behavior | Existing deployment/API boundaries | Needs separate hardening/verification                         | No new hosted evidence                 | Local checks do not establish production readiness                                                                                                                                               |
+| Capability                      | Acceptance                                                        | Owner/path                                        | Current status                                                | Evidence                                                          | Risk                                                                                                                                                                                             |
+| ------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------- | ------------------------------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Repository-local architecture   | Guide available in this checkout and linked from README           | docs/architecture.md; README.md                   | Documented and validated                                      | File, link, and diagram checks                                    | Keep documentation consistent with source changes                                                                                                                                                |
+| UI composition and API boundary | Preserve existing workflows and failure states                    | src/api/client.ts and source map                  | Implemented; application verification limits are listed below | Current source and existing app design                            | The OpenAPI duplicate mapping is corrected. Archived npm start scripts still use Unix syntax. Production sessions, persistence, retry safety, and WebSocket hosting require separate validation. |
+| Assigned locations (STK-02)     | Revoked or changed access returns to sign-in on the next request  | src/StockSyncApp.tsx; public/stocksync-model.json | Implemented                                                   | src/StockSyncApp.test.tsx; browser checks in the round C evidence | Display only; enforcement is in the backend                                                                                                                                                      |
+| Public deployment               | Verified identity, data durability, recovery, and hosted behavior | Existing deployment/API boundaries                | Needs separate hardening/verification                         | No new hosted evidence                                            | Local checks do not establish production readiness                                                                                                                                               |
 
 ## 13. Dated verification and limitations
 
