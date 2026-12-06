@@ -40,6 +40,7 @@ All accounts use synthetic data and the local demo password `stock-demo-only`:
 - `manager@stocksync.test`: all locations and inventory management actions
 - `associate@stocksync.test`: home-location stock operations
 - `auditor@stocksync.test`: read-only access
+- `manager.north@stocksync.test` and `auditor.north@stocksync.test`: Northline Store only on a fresh synthetic database
 
 These seeded credentials are for local portfolio demonstration only.
 
@@ -74,8 +75,12 @@ VITE_IS_MOCK=false npm run test:e2e
 
 The browser suite covers API selection, sign-in, receiving, keyboard and responsive
 recovery, delayed replies, adjustment/reservation/transfer retries, older ledger
-movements, and stale cycle counts. Both modes use the same isolated loopback API
+movements, stale cycle counts, and location isolation in lists, forms, and live updates.
+Both modes use the same isolated loopback API
 with in-memory PGlite. The suite makes the unselected endpoint unreachable.
+
+The frontend lockfile uses Socket.IO Client 4.8.4 and Engine.IO Client 6.6.8.
+The npm override keeps Engine.IO Client on the patched `ws` 8.23.1 release.
 
 On Windows, build the sibling backend first and run the workspace
 `scripts/stocksync.e2e.config.mjs` and `scripts/stocksync.acceptance.config.mjs`

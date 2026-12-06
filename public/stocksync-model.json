@@ -242,12 +242,16 @@
     "userNames": {
       "user-associate": "Jamie Lee",
       "user-manager": "Morgan Patel",
-      "user-auditor": "Taylor Kim"
+      "user-auditor": "Taylor Kim",
+      "user-manager-north": "Riley Chen",
+      "user-auditor-north": "Sam Ortiz"
     },
     "actorNames": {
       "Jamie Lee": "Jamie Lee",
       "Morgan Patel": "Morgan Patel",
-      "Taylor Kim": "Taylor Kim"
+      "Taylor Kim": "Taylor Kim",
+      "Riley Chen": "Riley Chen",
+      "Sam Ortiz": "Sam Ortiz"
     },
     "locations": {
       "loc-central": "Central Market",

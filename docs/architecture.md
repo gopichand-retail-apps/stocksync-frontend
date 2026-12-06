@@ -206,6 +206,9 @@ grant list and makes no scoping decision. `StockSyncApp` watches the query and m
 `ApiClientError` with code `SESSION_REVOKED` (401) removes every non-session query, sets the session to
 signed out and shows `errors.SESSION_REVOKED` on the sign-in screen until the next successful sign-in.
 `LOCATION_NOT_FOUND` (404) is shown through the generic `errors.<code>` lookup and does not end the session.
+The content model maps the two North-only synthetic users and their ledger actor names to display labels.
+The browser regression uses a separate all-locations writer and checks the North manager's pickers, stock
+lists, WebSocket events, and the visible response to a request outside the grant in both API modes.
 
 ## 6. Domain, persistence, and data ownership
 
@@ -300,6 +303,9 @@ Configured npm scripts, from this repository with Node **24.15.0**; use `npm.cmd
 | `npm.cmd run preview`      | `vite preview`                                          |
 
 Install with `npm.cmd ci` and retain [package-lock.json](../package-lock.json). Registry access is required for a clean dependency installation. These commands describe the configured checks; execution results are listed in section 13.
+
+The live-update client resolves Socket.IO Client 4.8.4 and Engine.IO Client 6.6.8.
+The lockfile uses a scoped `ws` 8.23.1 override under Engine.IO Client while its upstream range remains `~8.21.0`.
 
 Frontend address: http://127.0.0.1:5401. API health: http://127.0.0.1:5402/api/v1/health. Vercel uses [vercel.json](../vercel.json) and the documented keys in [.env.vercel.example](../.env.vercel.example). The static output is dist; SPA fallback excludes API/socket paths. The environment example is not automatically loaded under that filename. Public endpoints and mode selectors are build inputs; rebuild/redeploy after changes. A hosted frontend still requires an independently verified API.
 
