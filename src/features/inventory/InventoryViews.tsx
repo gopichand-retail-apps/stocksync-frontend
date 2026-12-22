@@ -52,6 +52,7 @@ type InventoryViewsProps = {
   onSearchChange: (value: string) => void;
   onCategoryChange: (value: string) => void;
   onOpenOperation: (action: StockActionKind, skuId?: string) => void;
+  receiving?: boolean;
   onReceiveTransfer: (transferId: string) => void;
   onReleaseReservation: (reservationId: string) => void;
   onRetry: () => void;
@@ -140,6 +141,7 @@ function viewContent(props: InventoryViewsProps) {
           canManage={props.canManage}
           canUpdate={props.canUpdate}
           homeLocationId={props.homeLocationId}
+          receiving={!!props.receiving}
           onReceiveTransfer={props.onReceiveTransfer}
           transfers={props.transfers}
         />

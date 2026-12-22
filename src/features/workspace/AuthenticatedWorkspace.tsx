@@ -8,6 +8,7 @@ import {
   ApiClientError,
   type LedgerEntry,
   type ReceiptResult,
+  type Transfer,
   type User,
 } from '../../api/client';
 import { useContent } from '../../content-context';
@@ -120,6 +121,70 @@ function ReceiptMovementLink({
   );
 }
 
+function hasConfirmedReceipt(client: QueryClient, id: string) {
+  const query = client.getQueryState<Transfer[]>(['transfers']);
+  return query?.status === 'success' && query.data?.some((row) => row.id === id && row.status === 'received');
+}
+
+function useTransferReceipt(userId: string, client: QueryClient) {
+  const keys = useRef(new Map<string, string>());
+  const active = useRef<AbortController | null>(null);
+  useEffect(() => {
+    const attempts = keys.current;
+    return () => {
+      active.current?.abort();
+      active.current = null;
+      attempts.clear();
+    };
+  }, [userId]);
+
+  return async (operation: Extract<StockOperation, { type: 'receive-transfer' }>) => {
+    const id = operation.transferId;
+    const controller = new AbortController();
+    if (active.current) throw new ApiClientError('Pending', 'requestFailed');
+    active.current = controller;
+    const key = keys.current.get(id) ?? crypto.randomUUID();
+    keys.current.set(id, key);
+    try {
+      let rejected: unknown;
+      try {
+        await executeStockOperation(operation, {
+          idempotencyKey: key,
+          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]),
+        });
+      } catch (error) {
+        rejected = error ?? new Error('Unknown receive outcome');
+      }
+      controller.signal.throwIfAborted();
+      if (!rejected) {
+        // The PATCH confirmed receipt. Do not offer Receive while refreshing the lists.
+        client.setQueryData<Transfer[]>(['transfers'], (rows) =>
+          rows?.map((row) => (row.id === id ? { ...row, status: 'received' as const } : row)),
+        );
+      }
+      await refreshStockViews(client);
+      controller.signal.throwIfAborted();
+      const status = rejected instanceof ApiClientError ? rejected.httpStatus : undefined;
+      if (status && status >= 400 && status < 500 && status !== 408) {
+        keys.current.delete(id);
+        throw receiveRejection(status, rejected);
+      }
+      if (rejected && !hasConfirmedReceipt(client, id)) {
+        throw new ApiClientError('Unconfirmed', 'receiveUnconfirmed');
+      }
+      keys.current.delete(id);
+    } finally {
+      if (active.current === controller) active.current = null;
+    }
+  };
+}
+
+function receiveRejection(status: number, error: unknown) {
+  if (status === 403) return new ApiClientError('Forbidden', 'receiveDenied');
+  if (status === 409) return new ApiClientError('Conflict', 'receiveConflict');
+  return error;
+}
+
 export function AuthenticatedWorkspace({ user }: AuthenticatedWorkspaceProps) {
   const { model, t } = useContent();
   const queryClient = useQueryClient();
@@ -202,10 +267,17 @@ export function AuthenticatedWorkspace({ user }: AuthenticatedWorkspaceProps) {
     };
   }, []);
 
+  const receive = useTransferReceipt(user.id, queryClient);
+  // A double-click can dispatch twice before the mutation observer re-renders.
+  const rowPending = useRef(false);
   const operationMutation = useMutation({
-    mutationFn: ({ operation }: { operation: StockOperation; generation: number }) => executeStockOperation(operation),
+    onSettled: () => {
+      rowPending.current = false;
+    },
+    mutationFn: ({ operation }: { operation: StockOperation; generation: number }) =>
+      operation.type === 'receive-transfer' ? receive(operation) : executeStockOperation(operation),
     onSuccess: (_result, { operation, generation }) => {
-      void refreshStockViews(queryClient);
+      if (operation.type !== 'receive-transfer') void refreshStockViews(queryClient);
       if (generation !== dialogSequence.current) return;
       setRecordedReceipt(null);
       setNotice(getOperationNotice(operation, t));
@@ -318,7 +390,8 @@ export function AuthenticatedWorkspace({ user }: AuthenticatedWorkspaceProps) {
   }
 
   function runRowOperation(operation: StockOperation) {
-    if (dialog) return;
+    if (dialog || rowPending.current || operationMutation.isPending) return;
+    rowPending.current = true;
     operationMutation.mutate({ operation, generation: dialogSequence.current });
   }
 
@@ -401,6 +474,7 @@ export function AuthenticatedWorkspace({ user }: AuthenticatedWorkspaceProps) {
             ledger={includeMovement(ledgerQuery.data, linkedMovement.data)}
             onCategoryChange={setCategory}
             onOpenOperation={openOperation}
+            receiving={operationMutation.isPending}
             onReceiveTransfer={(transferId) => runRowOperation({ type: 'receive-transfer', transferId })}
             onReleaseReservation={(reservationId) => runRowOperation({ type: 'release-reservation', reservationId })}
             onRetry={() => {

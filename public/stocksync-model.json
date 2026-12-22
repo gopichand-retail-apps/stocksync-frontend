@@ -211,6 +211,9 @@
     "notice.count": "Cycle count reconciled. The stock ledger is updated.",
     "notice.reserve": "Stock reserved. Available quantity is updated.",
     "notice.adjust": "Stock adjustment recorded in the ledger.",
+    "errors.receiveUnconfirmed": "Could not confirm receipt. Use Receive again to retry the same transfer safely.",
+    "errors.receiveDenied": "You do not have permission to receive this transfer.",
+    "errors.receiveConflict": "This transfer is already resolved. Check its current status.",
     "notice.receiveTransfer": "Transfer received. Destination inventory is updated.",
     "notice.releaseReservation": "Reservation released. Available quantity is updated.",
     "errors.requestFailed": "The request could not be completed.",
@@ -218,7 +221,12 @@
     "errors.INVALID_RESPONSE": "The API returned an invalid response.",
     "errors.AUTH_REQUIRED": "Sign in again to continue.",
     "errors.ROLE_NOT_ALLOWED": "The selected role cannot perform this action.",
-    "errors.STOCK_INSUFFICIENT": "There is not enough available stock for this operation."
+    "errors.STOCK_INSUFFICIENT": "There is not enough available stock for this operation.",
+    "content.fallback.notice": "Showing the built-in text because the latest copy could not be loaded.",
+    "content.fallback.retry": "Retry",
+    "content.fallback.retrying": "Retrying…",
+    "errors.SESSION_REVOKED": "Your access changed. Sign in again.",
+    "errors.LOCATION_NOT_FOUND": "That location is not available to you."
   },
   "data": {
     "profileEmails": {
@@ -237,12 +245,16 @@
     "userNames": {
       "user-associate": "Jamie Lee",
       "user-manager": "Morgan Patel",
-      "user-auditor": "Taylor Kim"
+      "user-auditor": "Taylor Kim",
+      "user-manager-north": "Riley Chen",
+      "user-auditor-north": "Sam Ortiz"
     },
     "actorNames": {
       "Jamie Lee": "Jamie Lee",
       "Morgan Patel": "Morgan Patel",
-      "Taylor Kim": "Taylor Kim"
+      "Taylor Kim": "Taylor Kim",
+      "Riley Chen": "Riley Chen",
+      "Sam Ortiz": "Sam Ortiz"
     },
     "locations": {
       "loc-central": "Central Market",

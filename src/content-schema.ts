@@ -18,6 +18,9 @@ const receiptMessageKeys = [
   'operation.writeRecovery',
   'operation.refreshCount',
   'errors.COUNT_STALE',
+  'content.fallback.notice',
+  'content.fallback.retry',
+  'content.fallback.retrying',
 ];
 
 export const contentModelSchema = z

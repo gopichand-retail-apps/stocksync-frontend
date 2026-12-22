@@ -1,5 +1,5 @@
 /// <reference lib="dom" />
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
 
 const apiPort = Number(process.env.STOCKSYNC_E2E_API_PORT ?? 5404);
 const apiUrl = `http://127.0.0.1:${apiPort}/api/v1`;
@@ -7,11 +7,29 @@ const locationId = 'loc-central';
 const skuId = 'sku-coffee';
 const quantity = 12;
 
-async function signIn(page: Page) {
+let managerCookies: Awaited<ReturnType<BrowserContext['cookies']>>;
+
+test.beforeAll(async ({ playwright, baseURL }) => {
+  if (!baseURL) throw new Error('The StockSync browser fixture requires a loopback origin');
+  // The UI login tests exercise the form. Reuse one session here so the recovery cases fit the login rate limit.
+  const writer = await playwright.request.newContext({ extraHTTPHeaders: { Origin: baseURL } });
+  try {
+    const login = await writer.post(`${apiUrl}/auth/login`, {
+      data: { email: 'manager@stocksync.test', password: 'stock-demo-only' },
+    });
+    expect(login.status()).toBe(200);
+    managerCookies = (await writer.storageState()).cookies;
+  } finally {
+    await writer.dispose();
+  }
+});
+
+test.beforeEach(async ({ context }) => {
+  await context.addCookies(managerCookies);
+});
+
+async function openWorkspace(page: Page) {
   await page.goto('/');
-  await page.getByRole('button', { name: /All locations/ }).click();
-  await page.getByLabel('Password').fill('stock-demo-only');
-  await page.getByRole('button', { name: 'Open workspace' }).click();
   const trigger = page.getByRole('button', { name: 'Receive stock', exact: true });
   await expect(trigger).toBeVisible();
   return trigger;
@@ -33,7 +51,7 @@ async function stockAndReceipts(page: Page) {
 }
 
 test('a lost receipt response and retry create exactly one stock movement', async ({ page }, testInfo) => {
-  const trigger = await signIn(page);
+  const trigger = await openWorkspace(page);
   const before = await stockAndReceipts(page);
   await trigger.click();
   const dialog = page.getByRole('dialog');
@@ -116,7 +134,7 @@ async function expectContained(page: Page, dialog: Locator) {
 }
 
 test('receipt recovery and keyboard path at 320, 390, 768 and 1280px fresh and resized', async ({ page }, testInfo) => {
-  const trigger = await signIn(page);
+  const trigger = await openWorkspace(page);
   const unexpectedOrigins = new Set<string>();
   page.on('request', (request) => {
     const url = new URL(request.url());

@@ -364,8 +364,8 @@ export const api = {
     return request('/transfers', TransferResultSchema, { method: 'POST', body: input, ...options });
   },
 
-  receiveTransfer(transferId: string) {
-    return request(`/transfers/${transferId}/receive`, ReceivedTransferSchema, { method: 'PATCH' });
+  receiveTransfer(transferId: string, options?: StockWriteOptions) {
+    return request(`/transfers/${transferId}/receive`, ReceivedTransferSchema, { method: 'PATCH', ...options });
   },
 
   reconcileCount(

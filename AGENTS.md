@@ -1,6 +1,6 @@
 # APP-03 StockSync - Agent Instructions
 
-This repository owns the StockSync frontend. Before changes, read `~/Downloads/PORTFOLIO_COMPLETE_AGENT_PLAYBOOK.md` and `~/Downloads/APP-03_STOCKSYNC.md`; those are the full architecture, UX, security, and delivery requirements.
+This repository owns the StockSync frontend. Before changes, read `README.md` and `docs/architecture.md` in this repository, and `docs/openapi.yaml` in the sibling `stocksync-backend` repository; those are the architecture, UX, security, and delivery requirements.
 
 ## Mandatory Frontend Content Model
 All frontend-visible copy and synthetic display content must come from `public/stocksync-model.json` (`version`, `appId`, `locale`, `messages`, `data`), validated strictly with Zod and fetched with `cache: "no-store"` through the shared provider. Do not retain hardcoded UI copy or English fallbacks. Include accessibility labels, alt text, placeholders, empty/loading/error/success states, and seeded labels. Map API errors by code, never raw messages. Keep stock, permissions, statuses, and workflow transitions authoritative in the backend. Test model replacement and fail on missing keys.

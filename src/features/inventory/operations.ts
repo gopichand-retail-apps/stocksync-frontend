@@ -62,7 +62,7 @@ export async function executeStockOperation(
         ...options,
       );
     case 'receive-transfer':
-      return api.receiveTransfer(operation.transferId);
+      return api.receiveTransfer(operation.transferId, ...options);
     case 'release-reservation':
       return api.releaseReservation(operation.reservationId);
   }

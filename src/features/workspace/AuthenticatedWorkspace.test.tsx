@@ -100,6 +100,27 @@ function prepareApi() {
   vi.spyOn(api, 'listReservations').mockResolvedValue([]);
 }
 
+function prepareTransfer() {
+  vi.mocked(api.listTransfers).mockResolvedValue([
+    {
+      id: 'transfer-1',
+      skuId: item.skuId,
+      sku: item.sku,
+      productName: item.name,
+      fromLocationId: 'loc-north',
+      fromLocationName: 'Northline Store',
+      toLocationId: item.locationId,
+      toLocationName: item.locationName,
+      quantity: 1,
+      status: 'in_transit',
+      note: null,
+      createdBy: 'Morgan Patel',
+      createdAt: item.updatedAt,
+      receivedAt: null,
+    },
+  ]);
+}
+
 function renderWorkspace(user: User) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0 } },
@@ -266,26 +287,48 @@ describe('AuthenticatedWorkspace', () => {
     await waitFor(() => expect(inventory.mock.calls.filter((args) => args.length === 0)).toHaveLength(before + 1));
   });
 
+  it.each([
+    [403, 'permission'],
+    [409, 'already resolved'],
+  ] as const)('keeps receive rejection %s visible', async (status, reason) => {
+    prepareApi();
+    prepareTransfer();
+    vi.spyOn(api, 'receiveTransfer').mockRejectedValue(
+      new ApiClientError('Rejected', 'REQUEST_REJECTED', undefined, status),
+    );
+    const user = userEvent.setup();
+    renderWorkspace(users.inventory_manager);
+    await user.click(await screen.findByRole('button', { name: 'Transfers' }));
+    await user.click(await screen.findByRole('button', { name: 'Receive' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(reason);
+  });
+
+  it('retains receive keys only for the same session and transfer', async () => {
+    prepareApi();
+    prepareTransfer();
+    const receive = vi.spyOn(api, 'receiveTransfer').mockRejectedValue(new TypeError('Lost reply'));
+    const user = userEvent.setup();
+    for (const actor of [users.inventory_manager, users.associate]) {
+      const workspace = renderWorkspace(actor);
+      await user.click(await screen.findByRole('button', { name: 'Transfers' }));
+      const action = await screen.findByRole('button', { name: 'Receive' });
+      await user.click(action);
+      expect(await screen.findByRole('alert')).toHaveTextContent('Could not confirm');
+      await user.click(action);
+      await waitFor(() => expect(action).toBeEnabled());
+      workspace.unmount();
+    }
+    const keys = receive.mock.calls.map(([, options]) => options?.idempotencyKey);
+    expect(keys).toHaveLength(4);
+    expect(keys[0]).toBeTruthy();
+    expect(keys[0]).toBe(keys[1]);
+    expect(keys[2]).toBe(keys[3]);
+    expect(keys[0]).not.toBe(keys[2]);
+  });
+
   it('keeps a later receipt open when a row action completes', async () => {
     prepareApi();
-    vi.mocked(api.listTransfers).mockResolvedValue([
-      {
-        id: 'transfer-1',
-        skuId: item.skuId,
-        sku: item.sku,
-        productName: item.name,
-        fromLocationId: 'loc-north',
-        fromLocationName: 'Northline Store',
-        toLocationId: item.locationId,
-        toLocationName: item.locationName,
-        quantity: 1,
-        status: 'in_transit',
-        note: null,
-        createdBy: 'Morgan Patel',
-        createdAt: item.updatedAt,
-        receivedAt: null,
-      },
-    ]);
+    prepareTransfer();
     const result = {
       id: 'transfer-1',
       locationId: item.locationId,
@@ -305,7 +348,10 @@ describe('AuthenticatedWorkspace', () => {
     await screen.findByRole('heading', { name: 'Stock overview' });
     await user.click(screen.getByRole('button', { name: 'Transfers' }));
     await user.click(await screen.findByRole('button', { name: /^Receive$/ }));
-    expect(receive).toHaveBeenCalledWith('transfer-1');
+    expect(receive).toHaveBeenCalledWith(
+      'transfer-1',
+      expect.objectContaining({ idempotencyKey: expect.any(String), signal: expect.any(AbortSignal) }),
+    );
     await user.click(screen.getByRole('button', { name: /^Overview$/ }));
     await user.click(await screen.findByRole('button', { name: 'Receive stock' }));
     await act(async () => {

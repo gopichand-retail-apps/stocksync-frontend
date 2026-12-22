@@ -191,6 +191,25 @@ uses the version observed when entry began. A stale version response refreshes t
 catalog and requires a new physical count. Available stock controls the low-stock
 status, meter, and overview.
 
+### STK-R2 content-model fallback
+
+`ContentProvider` validates the fetched model with `contentModelSchema`. On any failure (HTTP error, bad JSON,
+network error, schema failure, wrong app id, missing metadata) it renders `bundledContentModel`, a
+schema-parsed import of `public/stocksync-model.json`, with a `role="status"` banner and a Retry button
+(`content.fallback.*` keys, required by the schema). Retry refetches with `no-store`, is disabled while in flight and
+keeps the banner if it fails again.
+
+### STK-02 assigned locations and revoked access
+
+The backend scopes every stock read and write to the signed-in person's location grants. The client holds no
+grant list and makes no scoping decision. `StockSyncApp` watches the query and mutation caches: an
+`ApiClientError` with code `SESSION_REVOKED` (401) removes every non-session query, sets the session to
+signed out and shows `errors.SESSION_REVOKED` on the sign-in screen until the next successful sign-in.
+`LOCATION_NOT_FOUND` (404) is shown through the generic `errors.<code>` lookup and does not end the session.
+The content model maps the two North-only synthetic users and their ledger actor names to display labels.
+The browser regression uses a separate all-locations writer and checks the North manager's pickers, stock
+lists, WebSocket events, and the visible response to a request outside the grant in both API modes.
+
 ## 6. Domain, persistence, and data ownership
 
 The frontend consumes server-owned domain records; its model supplies presentation and synthetic display content. Local UI state cannot replace backend transaction or authorization decisions.
@@ -285,6 +304,9 @@ Configured npm scripts, from this repository with Node **24.15.0**; use `npm.cmd
 
 Install with `npm.cmd ci` and retain [package-lock.json](../package-lock.json). Registry access is required for a clean dependency installation. These commands describe the configured checks; execution results are listed in section 13.
 
+The live-update client resolves Socket.IO Client 4.8.4 and Engine.IO Client 6.6.8.
+The lockfile uses a scoped `ws` 8.23.1 override under Engine.IO Client while its upstream range remains `~8.21.0`.
+
 Frontend address: http://127.0.0.1:5401. API health: http://127.0.0.1:5402/api/v1/health. Vercel uses [vercel.json](../vercel.json) and the documented keys in [.env.vercel.example](../.env.vercel.example). The static output is dist; SPA fallback excludes API/socket paths. The environment example is not automatically loaded under that filename. Public endpoints and mode selectors are build inputs; rebuild/redeploy after changes. A hosted frontend still requires an independently verified API.
 
 CI configuration is listed in section 3. Run the configured checks before merging or releasing. Deployment requires separate verification of the selected hosting environment.
@@ -311,11 +333,12 @@ The two Git repositories remain separate. Each owns one maintained README and th
 
 ## 12. Requirements traceability
 
-| Capability                      | Acceptance                                                        | Owner/path                         | Current status                                                | Evidence                               | Risk                                                                                                                                                                                             |
-| ------------------------------- | ----------------------------------------------------------------- | ---------------------------------- | ------------------------------------------------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Repository-local architecture   | Guide available in this checkout and linked from README           | docs/architecture.md; README.md    | Documented and validated                                      | File, link, and diagram checks         | Keep documentation consistent with source changes                                                                                                                                                |
-| UI composition and API boundary | Preserve existing workflows and failure states                    | src/api/client.ts and source map   | Implemented; application verification limits are listed below | Current source and existing app design | The OpenAPI duplicate mapping is corrected. Archived npm start scripts still use Unix syntax. Production sessions, persistence, retry safety, and WebSocket hosting require separate validation. |
-| Public deployment               | Verified identity, data durability, recovery, and hosted behavior | Existing deployment/API boundaries | Needs separate hardening/verification                         | No new hosted evidence                 | Local checks do not establish production readiness                                                                                                                                               |
+| Capability                      | Acceptance                                                        | Owner/path                                        | Current status                                                | Evidence                                                          | Risk                                                                                                                                                                                             |
+| ------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------- | ------------------------------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Repository-local architecture   | Guide available in this checkout and linked from README           | docs/architecture.md; README.md                   | Documented and validated                                      | File, link, and diagram checks                                    | Keep documentation consistent with source changes                                                                                                                                                |
+| UI composition and API boundary | Preserve existing workflows and failure states                    | src/api/client.ts and source map                  | Implemented; application verification limits are listed below | Current source and existing app design                            | The OpenAPI duplicate mapping is corrected. Archived npm start scripts still use Unix syntax. Production sessions, persistence, retry safety, and WebSocket hosting require separate validation. |
+| Assigned locations (STK-02)     | Revoked or changed access returns to sign-in on the next request  | src/StockSyncApp.tsx; public/stocksync-model.json | Implemented                                                   | src/StockSyncApp.test.tsx; browser checks in the round C evidence | Display only; enforcement is in the backend                                                                                                                                                      |
+| Public deployment               | Verified identity, data durability, recovery, and hosted behavior | Existing deployment/API boundaries                | Needs separate hardening/verification                         | No new hosted evidence                                            | Local checks do not establish production readiness                                                                                                                                               |
 
 ## 13. Dated verification and limitations
 
@@ -391,3 +414,7 @@ Core Web Vitals, and a complete WCAG/axe audit remain outstanding.
 Start with [README.md](../README.md) and this guide. The companion repository is [stocksync-backend](https://github.com/gopichand-retail-apps/stocksync-backend); clone the pair as siblings when using the existing local integration/model contract. This guide is inside the current repository and does not depend on a parent-folder architecture file to exist.
 
 Update this guide when owned source, routes, persistence, identity, UI states, egress, or deployment behavior changes. Coordinate public contract changes with the companion repository and tests. Preserve existing data, run isolated checks with synthetic records, record failures, and review release and infrastructure changes before publication.
+
+## Receiving without live updates
+
+A lost receive reply left an active row and a fresh-key retry. Retain each transfer key in the signed-in workspace and reconcile the server state independently of Socket.IO.

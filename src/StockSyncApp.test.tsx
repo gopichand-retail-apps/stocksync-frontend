@@ -1,5 +1,5 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { MutationObserver, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api, ApiClientError } from './api/client';
@@ -16,14 +16,23 @@ vi.mock('./features/workspace/AuthenticatedWorkspace', async () => {
 
 function renderApp() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
-  return render(
+  const view = render(
     <QueryClientProvider client={queryClient}>
       <TestContentProvider>
         <StockSyncApp />
       </TestContentProvider>
     </QueryClientProvider>,
   );
+  return { ...view, queryClient };
 }
+
+const manager = {
+  id: 'user-manager-north',
+  email: 'manager.north@stocksync.test',
+  displayName: 'Riley Chen',
+  role: 'inventory_manager' as const,
+  homeLocationId: 'loc-north',
+};
 
 afterEach(() => {
   window.sessionStorage.clear();
@@ -153,5 +162,70 @@ describe('StockSyncApp session gate', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('The request could not be completed.');
     expect(screen.queryByText('Private backend text')).toBeNull();
+  });
+
+  describe('revoked access (STK-02)', () => {
+    const revoked = () => new ApiClientError('Private backend text', 'SESSION_REVOKED', 'req-1', 401);
+
+    it('returns to sign-in with the mapped message when a stock query answers SESSION_REVOKED', async () => {
+      vi.spyOn(api, 'getSession').mockResolvedValue({ user: manager, csrfToken: 'csrf-token' });
+      const { queryClient } = renderApp();
+      expect(await screen.findByTestId('authenticated-workspace')).toHaveTextContent('Riley Chen');
+
+      await act(async () => {
+        await queryClient
+          .fetchQuery({ queryKey: ['inventory'], queryFn: () => Promise.reject(revoked()) })
+          .catch(() => undefined);
+      });
+
+      expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
+      expect(screen.getByRole('alert')).toHaveTextContent('Your access changed. Sign in again.');
+      expect(screen.queryByText('Private backend text')).toBeNull();
+      expect(screen.queryByTestId('authenticated-workspace')).toBeNull();
+    });
+
+    it('does the same when a stock write answers SESSION_REVOKED', async () => {
+      vi.spyOn(api, 'getSession').mockResolvedValue({ user: manager, csrfToken: 'csrf-token' });
+      const { queryClient } = renderApp();
+      await screen.findByTestId('authenticated-workspace');
+
+      await act(async () => {
+        await new MutationObserver(queryClient, { mutationFn: () => Promise.reject(revoked()) })
+          .mutate()
+          .catch(() => undefined);
+      });
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('Your access changed. Sign in again.');
+    });
+
+    it('ignores other errors and clears the notice after a successful sign-in', async () => {
+      const user = userEvent.setup();
+      vi.spyOn(api, 'getSession').mockResolvedValue({ user: manager, csrfToken: 'csrf-token' });
+      vi.spyOn(api, 'login').mockResolvedValue({ user: manager, csrfToken: 'csrf-token-2' });
+      const { queryClient } = renderApp();
+      await screen.findByTestId('authenticated-workspace');
+
+      await act(async () => {
+        await queryClient
+          .fetchQuery({
+            queryKey: ['overview'],
+            queryFn: () => Promise.reject(new ApiClientError('x', 'LOCATION_NOT_FOUND', undefined, 404)),
+          })
+          .catch(() => undefined);
+      });
+      expect(screen.getByTestId('authenticated-workspace')).toBeInTheDocument();
+
+      await act(async () => {
+        await queryClient
+          .fetchQuery({ queryKey: ['ledger'], queryFn: () => Promise.reject(revoked()) })
+          .catch(() => undefined);
+      });
+      await screen.findByRole('heading', { name: 'Sign in' });
+      await user.type(screen.getByLabelText('Password'), 'entered-by-user');
+      await user.click(screen.getByRole('button', { name: 'Open workspace' }));
+
+      expect(await screen.findByTestId('authenticated-workspace')).toBeInTheDocument();
+      expect(screen.queryByText('Your access changed. Sign in again.')).toBeNull();
+    });
   });
 });

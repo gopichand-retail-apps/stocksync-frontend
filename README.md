@@ -40,6 +40,7 @@ All accounts use synthetic data and the local demo password `stock-demo-only`:
 - `manager@stocksync.test`: all locations and inventory management actions
 - `associate@stocksync.test`: home-location stock operations
 - `auditor@stocksync.test`: read-only access
+- `manager.north@stocksync.test` and `auditor.north@stocksync.test`: Northline Store only on a fresh synthetic database
 
 These seeded credentials are for local portfolio demonstration only.
 
@@ -74,8 +75,12 @@ VITE_IS_MOCK=false npm run test:e2e
 
 The browser suite covers API selection, sign-in, receiving, keyboard and responsive
 recovery, delayed replies, adjustment/reservation/transfer retries, older ledger
-movements, and stale cycle counts. Both modes use the same isolated loopback API
+movements, stale cycle counts, and location isolation in lists, forms, and live updates.
+Both modes use the same isolated loopback API
 with in-memory PGlite. The suite makes the unselected endpoint unreachable.
+
+The frontend lockfile uses Socket.IO Client 4.8.4 and Engine.IO Client 6.6.8.
+The npm override keeps Engine.IO Client on the patched `ws` 8.23.1 release.
 
 On Windows, build the sibling backend first and run the workspace
 `scripts/stocksync.e2e.config.mjs` and `scripts/stocksync.acceptance.config.mjs`
@@ -94,6 +99,23 @@ and links to the exact stock movement, including older entries.
 Before editing an unconfirmed receipt, cancelling, signing out, or reloading, check the
 location's stock ledger. The open form holds the recovery key in memory. Adjustment,
 reservation creation, and transfer creation forms use the same retry lifecycle.
+
+## Assigned locations and revoked access
+
+The API shows each person only the locations they are granted. The workspace needs no location
+setting of its own: it renders what the API returns, and a location outside the grants answers
+**That location is not available to you.** If an administrator changes or revokes the account while a
+page is open, the next request answers `401 SESSION_REVOKED`. The app then drops its cached stock data,
+returns to **Sign in** and shows **Your access changed. Sign in again.** Two isolation accounts exist on a
+fresh backend database: `manager.north@stocksync.test` and `auditor.north@stocksync.test`, both granted
+only North. The messages come from the content model keys `errors.SESSION_REVOKED` and `errors.LOCATION_NOT_FOUND`.
+
+## If the content model cannot load
+
+UI copy comes from `public/stocksync-model.json`. If that request fails or the file is invalid, the app no longer
+shows an empty screen: it renders the copy compiled in at build time (`src/content-bundled.ts`) under a notice
+with a **Retry** button. Retry fetches a fresh copy with `cache: 'no-store'`, swaps it in and removes the notice;
+a second failure keeps the notice and the button. Only an app id with no bundled copy still shows the alert state.
 
 ## Checks
 

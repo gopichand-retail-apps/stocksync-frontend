@@ -10,6 +10,7 @@ type TransferTableProps = {
   canUpdate: boolean;
   canManage: boolean;
   homeLocationId: string;
+  receiving?: boolean;
   onReceiveTransfer: (transferId: string) => void;
 };
 
@@ -26,6 +27,7 @@ export function TransferTable({
   canUpdate,
   canManage,
   homeLocationId,
+  receiving,
   onReceiveTransfer,
 }: TransferTableProps) {
   const { model, t } = useContent();
@@ -60,7 +62,7 @@ export function TransferTable({
             const statusClass =
               transfer.status === 'received' ? ' is-complete' : transfer.status === 'cancelled' ? ' is-cancelled' : '';
             return (
-              <tr key={transfer.id}>
+              <tr key={transfer.id} data-transfer-id={transfer.id}>
                 <td>
                   <div className="table-product">
                     <span aria-hidden="true" className="product-swatch">
@@ -83,7 +85,12 @@ export function TransferTable({
                 </td>
                 <td>
                   {canReceive && (
-                    <button className="button-quiet" onClick={() => onReceiveTransfer(transfer.id)} type="button">
+                    <button
+                      disabled={receiving}
+                      className="button-quiet"
+                      onClick={() => onReceiveTransfer(transfer.id)}
+                      type="button"
+                    >
                       {t('transfers.receive')}
                     </button>
                   )}
