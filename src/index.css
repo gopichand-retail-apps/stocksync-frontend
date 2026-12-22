@@ -114,18 +114,18 @@ code {
 
 :root {
   font-family: 'Roboto Variable', Roboto, sans-serif;
-  color: #172620;
-  background: #f3f5f0;
+  color: #142b47;
+  background: #f1f5fa;
   letter-spacing: 0;
   color-scheme: light;
-  --ink: #172620;
-  --muted: #64736a;
-  --faint: #8a968e;
-  --line: #e0e6df;
+  --ink: #142b47;
+  --muted: #526479;
+  --faint: #5b7089;
+  --line: #dbe3ee;
   --surface: #fff;
-  --canvas: #f3f5f0;
-  --lime: #c6eb63;
-  --forest: #203b34;
+  --canvas: #f1f5fa;
+  --lime: #ffca67;
+  --forest: #193773;
   --radius-md: 8px;
 }
 
@@ -164,7 +164,7 @@ button:focus-visible,
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible {
-  outline: 3px solid #7d9d3e;
+  outline: 3px solid #3862d8;
   outline-offset: 2px;
 }
 
