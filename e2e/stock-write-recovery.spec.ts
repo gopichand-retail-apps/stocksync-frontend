@@ -272,3 +272,100 @@ test('a fresh count uses the updated balance and an intervening write requires a
   await expect(count).not.toBeVisible();
   expect((await balance(page)).onHand).toBe(latest.onHand);
 });
+
+test('receive reconciles without either socket transport', async ({ page }) => {
+  await page.route('**/socket.io/**', (route) => route.abort());
+  await page.routeWebSocket('**/socket.io/**', async (ws) => {
+    await ws.close();
+  });
+  await page.goto('/');
+  await page.getByRole('combobox', { name: 'Select location' }).selectOption({ label: 'Central Market' });
+  const stock = async () =>
+    (
+      await read<Array<{ skuId: string; locationId: string; onHand: number; reserved: number }>>(page, 'inventory')
+    ).filter((row) => row.skuId === skuId);
+  const before = await stock();
+  await page.getByRole('button', { name: /^Transfers/ }).click();
+  await page.getByRole('button', { name: 'New transfer', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('From location', { exact: true }).selectOption({ label: 'Central Market' });
+  await dialog.locator('#operation-sku').selectOption(skuId);
+  await dialog.getByLabel('Quantity', { exact: true }).fill('2');
+  const dispatch = page.waitForResponse(
+    (response) => response.url() === apiUrl + '/transfers' && response.request().method() === 'POST',
+  );
+  await dialog.getByRole('button', { name: 'Create transfer', exact: true }).click();
+  const result = await dispatch;
+  expect(result.ok()).toBe(true);
+  const { id } = await result.json();
+  expect(id).toBeTruthy();
+  await expect(dialog).not.toBeVisible();
+  const row = page.locator(`tr[data-transfer-id="${id}"]`);
+  await expect(row).toContainText('House Blend Coffee');
+  await expect(row).toContainText('In transit');
+  const receive = row.getByRole('button', { name: 'Receive', exact: true });
+  await expect(receive).toBeVisible();
+  for (const width of [1280, 768, 390, 320, 1280]) {
+    await page.setViewportSize({ width, height: 840 });
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await receive.blur();
+    await receive.focus();
+    await expect(receive).toBeFocused();
+    await expect(receive).toBeInViewport();
+  }
+  const keys: string[] = [];
+  await page.route('**/transfers/*/receive', async (route) => {
+    if (route.request().method() !== 'PATCH') return route.continue();
+    keys.push(route.request().headers()['idempotency-key']);
+    if (keys.length === 1) return route.abort();
+    const result = await route.fetch({ maxRetries: 0 });
+    expect(result.ok()).toBe(true);
+    expect((await result.json()).id).toBe(id);
+    return route.abort();
+  });
+  await receive.press('Enter');
+  await expect(page.getByRole('alert').filter({ hasText: /confirm/ })).toBeVisible();
+  let release!: () => void;
+  const gate = new Promise<void>((r) => {
+    release = r;
+  });
+  let reading = false;
+  await page.route(
+    '**/api/v1/transfers',
+    async (route) => {
+      reading = true;
+      await gate;
+      await route.continue();
+    },
+    { times: 1 },
+  );
+  try {
+    await receive.dblclick();
+    await expect.poll(() => reading).toBe(true);
+    await expect(receive).toBeDisabled();
+  } finally {
+    release();
+  }
+  await expect(receive).toHaveCount(0);
+  await expect(row).toContainText('Received');
+  expect(keys).toHaveLength(2);
+  expect(keys[0]).toBeTruthy();
+  expect(keys[1]).toBe(keys[0]);
+  const events = (
+    await read<Array<{ referenceId: string; movementType: string; locationId: string; quantityDelta: number }>>(
+      page,
+      'ledger',
+    )
+  ).filter((entry) => entry.referenceId === id && entry.movementType === 'transfer_in');
+  expect(events).toHaveLength(1);
+  expect(events[0].quantityDelta).toBe(2);
+  const after = await stock();
+  for (const item of before) {
+    const delta = item.locationId === locationId ? -2 : item.locationId === events[0].locationId ? 2 : 0;
+    expect(after.find((r) => r.locationId === item.locationId)).toMatchObject({
+      onHand: item.onHand + delta,
+      reserved: item.reserved,
+    });
+  }
+  await expect(page.getByRole('alert').filter({ hasText: /confirm|conflict/i })).toHaveCount(0);
+});

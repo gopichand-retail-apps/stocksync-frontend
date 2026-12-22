@@ -409,7 +409,8 @@ button:disabled { cursor: not-allowed; opacity: 0.55; transform: none; }
 .search-field:focus-within { outline: 3px solid #7d9d3e; outline-offset: 2px; }
 .filter-select { height: 36px; max-width: 175px; padding: 0 10px; color: #172620; background: #fff; border: 1px solid #e0e6df; border-radius: 6px; font-size: 10px; }
 .result-count { color: #64736a; font-size: 9px; white-space: nowrap; }
-.table-frame { width: 100%; overflow: auto; background: #fff; border: 1px solid #e0e6df; border-radius: 8px; }
+/* Keep the absolute, screen-reader-only action heading inside the scrollable table. */
+.table-frame { position: relative; width: 100%; overflow: auto; background: #fff; border: 1px solid #e0e6df; border-radius: 8px; }
 .data-table { width: 100%; border-collapse: collapse; text-align: left; white-space: nowrap; }
 .data-table th { height: 38px; padding: 0 12px; color: #64736a; background: #f8faf7; border-bottom: 1px solid #e0e6df; font-size: 8px; font-weight: 800; text-transform: uppercase; }
 .data-table td { height: 57px; padding: 7px 12px; color: #172620; border-bottom: 1px solid #edf0eb; font-size: 10px; }
